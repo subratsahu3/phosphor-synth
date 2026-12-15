@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PHOSPHOR // XY Vector Audio Synthesizer</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="led active" id="power-led"></span>
+        <div>
+          <h1>PHOSPHOR <span class="tag">XY-VECTOR SYNTH</span></h1>
+          <p class="subtitle">Stereo L=X / R=Y Audio Geometry Workstation</p>
+        </div>
+      </div>
+
+      <div class="preset-strip" id="preset-strip"></div>
+
+      <div class="transport-actions">
+        <button id="btn-audio" class="btn btn-primary">IGNITE AUDIO</button>
+        <button id="btn-drone" class="btn btn-toggle active" title="Continuous tone">DRONE: ON</button>
+        <button id="btn-mute" class="btn" title="Mute speaker output">MUTE</button>
+        <button id="btn-export" class="btn btn-accent">EXPORT .WAV</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <!-- Left Panel: Geometry & Vector Generators -->
+      <section class="panel panel-left">
+        <div class="panel-header">
+          <span>01 // GEOMETRY SOURCE</span>
+          <button id="btn-reset-rot" class="btn-mini">ZERO ROT</button>
+        </div>
+
+        <div class="gen-grid" id="gen-grid">
+          <button class="gen-btn active" data-gen="tesseract">4D Tesseract</button>
+          <button class="gen-btn" data-gen="torus">Torus Knot</button>
+          <button class="gen-btn" data-gen="lorenz">Lorenz Chaos</button>
+          <button class="gen-btn" data-gen="spiro">Spirograph</button>
+          <button class="gen-btn" data-gen="rose">Harmonic Rose</button>
+          <button class="gen-btn" data-gen="dna">DNA Helix</button>
+          <button class="gen-btn" data-gen="text">Text Vector</button>
+          <button class="gen-btn" data-gen="draw">Freehand Draw</button>
+        </div>
+
+        <div id="gen-params" class="control-group"></div>
+
+        <div id="text-panel" class="subpanel hidden">
+          <label for="vector-text">VECTOR TEXT (LIVE COMPILE)</label>
+          <input id="vector-text" type="text" maxlength="14" value="PHOSPHOR" placeholder="TYPE WORD..." />
+        </div>
+
+        <div id="draw-panel" class="subpanel hidden">
+          <div class="draw-header">
+            <span>XY SKETCHPAD</span>
+            <button id="btn-clear-draw" class="btn-mini">CLEAR</button>
+          </div>
+          <canvas id="draw-canvas" width="260" height="200"></canvas>
+        </div>
+
+        <div class="panel-header mt-sm">
+          <span>02 // 3D &amp; 4D KINEMATICS</span>
+        </div>
+        <div class="control-group">
+          <div class="slider-row">
+            <label>Spin X <span id="val-spinX">0.42</span></label>
+            <input type="range" id="ctrl-spinX" min="-3" max="3" step="0.01" value="0.42" />
+          </div>
+          <div class="slider-row">
+            <label>Spin Y <span id="val-spinY">0.58</span></label>
+            <input type="range" id="ctrl-spinY" min="-3" max="3" step="0.01" value="0.58" />
+          </div>
+          <div class="slider-row">
+            <label>Spin Z <span id="val-spinZ">0.22</span></label>
+            <input type="range" id="ctrl-spinZ" min="-3" max="3" step="0.01" value="0.22" />
+          </div>
+          <div class="slider-row">
+            <label>4D Hyper-W <span id="val-spinW">0.68</span></label>
+            <input type="range" id="ctrl-spinW" min="-3" max="3" step="0.01" value="0.68" />
+          </div>
+        </div>
+      </section>
+
+      <!-- Center Panel: WebGL2 Phosphor CRT -->
+      <section class="crt-stage">
+        <div class="crt-bezel">
+          <canvas id="crt-canvas"></canvas>
+          <div class="crt-hud-top">
+            <span id="hud-mode">SRC: 4D TESSERACT</span>
+            <span id="hud-pitch">98.0 Hz (G2)</span>
+            <span id="hud-status">PREVIEW BEAM</span>
+          </div>
+          <div class="crt-hud-bottom">
+            <span>CH1 (L) -> X-AXIS</span>
+            <span>CH2 (R) -> Y-AXIS</span>
+            <span id="hud-fps">60 FPS</span>
+          </div>
+        </div>
+
+        <!-- Playable Keyboard -->
+        <div class="keyboard-dock">
+          <div class="kb-meta">
+            <span>KEYBOARD (KEYS A-K / W E T Y U)</span>
+            <div class="octave-controls">
+              <button id="oct-down" class="btn-mini">OCT -</button>
+              <span id="oct-label">OCT 2</span>
+              <button id="oct-up" class="btn-mini">OCT +</button>
+            </div>
+          </div>
+          <div class="piano" id="piano"></div>
+        </div>
+      </section>
+
+      <!-- Right Panel: Geometry-Warping DSP & CRT Optics -->
+      <section class="panel panel-right">
+        <div class="panel-header">
+          <span>03 // GEOMETRY-WARPING DSP</span>
+        </div>
+        <div class="control-group">
+          <div class="slider-row">
+            <label>Wavefolder <span id="val-wavefold">0.05</span></label>
+            <input type="range" id="ctrl-wavefold" min="0" max="1" step="0.01" value="0.05" />
+          </div>
+          <div class="slider-row">
+            <label>FM Depth <span id="val-fmDepth">0.00</span></label>
+            <input type="range" id="ctrl-fmDepth" min="0" max="1" step="0.01" value="0" />
+          </div>
+          <div class="slider-row">
+            <label>FM Ratio <span id="val-fmRatio">2.0</span></label>
+            <input type="range" id="ctrl-fmRatio" min="0.5" max="8" step="0.25" value="2" />
+          </div>
+          <div class="slider-row">
+            <label>Bit Quantizer <span id="val-quantize">0.00</span></label>
+            <input type="range" id="ctrl-quantize" min="0" max="1" step="0.01" value="0" />
+          </div>
+          <div class="slider-row">
+            <label>Echo Time (ms) <span id="val-delayMs">120</span></label>
+            <input type="range" id="ctrl-delayMs" min="15" max="500" step="1" value="120" />
+          </div>
+          <div class="slider-row">
+            <label>Echo Feedback <span id="val-delayFeedback">0.35</span></label>
+            <input type="range" id="ctrl-delayFeedback" min="0" max="0.85" step="0.01" value="0.35" />
+          </div>
+          <div class="slider-row">
+            <label>Echo Mix <span id="val-delayMix">0.16</span></label>
+            <input type="range" id="ctrl-delayMix" min="0" max="0.8" step="0.01" value="0.16" />
+          </div>
+          <div class="slider-row">
+            <label>Portamento <span id="val-glide">0.08</span></label>
+            <input type="range" id="ctrl-glide" min="0.01" max="0.8" step="0.01" value="0.08" />
+          </div>
+          <div class="slider-row">
+            <label>Output Gain <span id="val-gain">0.55</span></label>
+            <input type="range" id="ctrl-gain" min="0.1" max="0.95" step="0.01" value="0.55" />
+          </div>
+        </div>
+
+        <div class="panel-header mt-sm">
+          <span>04 // PHOSPHOR CRT OPTICS</span>
+        </div>
+        <div class="control-group">
+          <div class="theme-pills" id="theme-pills">
+            <button class="theme-pill active" data-theme="p11">P11 Cyan</button>
+            <button class="theme-pill" data-theme="p31">P31 Green</button>
+            <button class="theme-pill" data-theme="amber">Amber</button>
+            <button class="theme-pill" data-theme="uv">UV</button>
+            <button class="theme-pill" data-theme="crimson">Laser</button>
+          </div>
+          <div class="slider-row">
+            <label>Persistence <span id="val-persistence">0.84</span></label>
+            <input type="range" id="crt-persistence" min="0.2" max="0.96" step="0.01" value="0.84" />
+          </div>
+          <div class="slider-row">
+            <label>Beam Bloom <span id="val-bloom">0.90</span></label>
+            <input type="range" id="crt-bloom" min="0" max="1.8" step="0.02" value="0.9" />
+          </div>
+          <div class="slider-row">
+            <label>Beam Width <span id="val-thickness">0.011</span></label>
+            <input type="range" id="crt-thickness" min="0.004" max="0.03" step="0.001" value="0.011" />
+          </div>
+          <div class="slider-row">
+            <label>Graticule <span id="val-graticule">1.00</span></label>
+            <input type="range" id="crt-graticule" min="0" max="1" step="0.05" value="1" />
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
