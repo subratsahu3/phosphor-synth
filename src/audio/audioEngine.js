@@ -13,8 +13,14 @@ export class AudioEngine {
     this.isRunning = false;
     this.isMuted = false;
 
+    this.isRecording = false;
+    this.recLeftChunks = [];
+    this.recRightChunks = [];
+    this.recSampleCount = 0;
+
     this.state = {
       mode: 'wavetable',
+      chordMode: 'off',
       wavetable: null,
       freq: 110,
       gate: false,
@@ -39,6 +45,7 @@ export class AudioEngine {
 
     this.bufL = new Float32Array(2048);
     this.bufR = new Float32Array(2048);
+    this.freqBins = new Uint8Array(1024);
   }
 
   async start() {
@@ -60,6 +67,7 @@ export class AudioEngine {
     this.analyserR.fftSize = 2048;
     this.analyserL.smoothingTimeConstant = 0;
     this.analyserR.smoothingTimeConstant = 0;
+    this.freqBins = new Uint8Array(this.analyserL.frequencyBinCount);
 
     this.masterGain = this.ctx.createGain();
     this.masterGain.gain.value = this.isMuted ? 0 : 0.85;
@@ -72,6 +80,14 @@ export class AudioEngine {
         numberOfOutputs: 1,
         outputChannelCount: [2],
       });
+      this.workletNode.port.onmessage = (event) => {
+        const msg = event.data;
+        if (msg && msg.type === 'recChunk' && this.isRecording) {
+          this.recLeftChunks.push(msg.left);
+          this.recRightChunks.push(msg.right);
+          this.recSampleCount += msg.left.length;
+        }
+      };
       sourceNode = this.workletNode;
     } catch (err) {
       console.warn('AudioWorklet fallback active:', err);
@@ -81,6 +97,11 @@ export class AudioEngine {
         const l = e.outputBuffer.getChannelData(0);
         const r = e.outputBuffer.getChannelData(1);
         this.fallbackKernel.renderBlock(l, r, l.length);
+        if (this.isRecording) {
+          this.recLeftChunks.push(new Float32Array(l));
+          this.recRightChunks.push(new Float32Array(r));
+          this.recSampleCount += l.length;
+        }
       };
       this.fallbackNode = proc;
       sourceNode = proc;
@@ -109,7 +130,6 @@ export class AudioEngine {
 
   _post(msg) {
     if (this.workletNode) {
-      // Clone float buffers cleanly rather than transferring so state retains a copy
       this.workletNode.port.postMessage(msg);
     } else if (this.fallbackKernel) {
       const k = this.fallbackKernel;
@@ -118,6 +138,8 @@ export class AudioEngine {
         k.mode = msg.mode || 'wavetable';
       } else if (msg.type === 'mode') {
         k.mode = msg.mode;
+      } else if (msg.type === 'chord') {
+        k.setChordMode(msg.chordMode);
       } else if (msg.type === 'params') {
         k.setParams(msg.params);
       } else if (msg.type === 'note') {
@@ -137,6 +159,7 @@ export class AudioEngine {
     } else {
       this._post({ type: 'mode', mode: this.state.mode });
     }
+    this._post({ type: 'chord', chordMode: this.state.chordMode });
     this._post({ type: 'params', params: this.state.params });
     this._post({ type: 'note', freq: this.state.freq, gate: this.state.gate });
     this._post({ type: 'drone', enabled: this.state.drone });
@@ -151,6 +174,11 @@ export class AudioEngine {
   setMode(mode) {
     this.state.mode = mode;
     this._post({ type: 'mode', mode });
+  }
+
+  setChordMode(chordMode) {
+    this.state.chordMode = chordMode;
+    this._post({ type: 'chord', chordMode });
   }
 
   setParams(partial) {
@@ -178,9 +206,41 @@ export class AudioEngine {
     this._post({ type: 'resetAngles' });
   }
 
-  /**
-   * Read the true live stereo audio buffers for the CRT oscilloscope.
-   */
+  startRecording() {
+    this.recLeftChunks = [];
+    this.recRightChunks = [];
+    this.recSampleCount = 0;
+    this.isRecording = true;
+    this._post({ type: 'rec', active: true });
+  }
+
+  stopRecording() {
+    this.isRecording = false;
+    this._post({ type: 'rec', active: false });
+    if (this.recSampleCount === 0) return null;
+
+    const sr = this.ctx ? this.ctx.sampleRate : 48000;
+    const mergedL = new Float32Array(this.recSampleCount);
+    const mergedR = new Float32Array(this.recSampleCount);
+    let offset = 0;
+    for (let i = 0; i < this.recLeftChunks.length; i++) {
+      const cL = this.recLeftChunks[i];
+      const cR = this.recRightChunks[i];
+      mergedL.set(cL, offset);
+      mergedR.set(cR, offset);
+      offset += cL.length;
+    }
+    this.recLeftChunks = [];
+    this.recRightChunks = [];
+    this.recSampleCount = 0;
+    return encodeStereoWav(mergedL, mergedR, sr);
+  }
+
+  getRecordingSeconds() {
+    const sr = this.ctx ? this.ctx.sampleRate : 48000;
+    return this.recSampleCount / sr;
+  }
+
   readStereoSamples() {
     if (this.analyserL && this.analyserR && this.isRunning) {
       this.analyserL.getFloatTimeDomainData(this.bufL);
@@ -190,9 +250,14 @@ export class AudioEngine {
     return { left: null, right: null, live: false };
   }
 
-  /**
-   * Offline render `durationSeconds` of the exact current patch to a RIFF/WAVE Uint8Array.
-   */
+  readSpectrum() {
+    if (this.analyserL && this.isRunning) {
+      this.analyserL.getByteFrequencyData(this.freqBins);
+      return this.freqBins;
+    }
+    return null;
+  }
+
   exportWav(durationSeconds = 4, sampleRate = 48000) {
     const totalSamples = Math.floor(durationSeconds * sampleRate);
     const kernel = new SynthKernel(sampleRate);
@@ -200,6 +265,7 @@ export class AudioEngine {
       kernel.setWavetable(this.state.wavetable);
     }
     kernel.mode = this.state.mode;
+    kernel.setChordMode(this.state.chordMode);
     kernel.targetFreq = this.state.freq;
     kernel.currentFreq = this.state.freq;
     kernel.drone = true;

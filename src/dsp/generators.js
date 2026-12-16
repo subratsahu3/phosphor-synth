@@ -281,3 +281,81 @@ export function generateDrawnPath(points2d, samples = 1024, closed = true) {
   const buf = resamplePath4D(pts, samples, closed);
   return normalizeBuffer4D(buf, 0.85);
 }
+
+/**
+ * Relativistic Black Hole Accretion Disk + Gravitational Lensing Photon Ring
+ */
+export function generateBlackHole(swirl = 3, rings = 5, samples = 2048) {
+  const pts = [];
+  const RINGS = Math.max(2, Math.round(rings));
+  const SWIRL = Math.max(1, swirl);
+
+  // Photon sphere & warped lensing halo
+  for (let i = 0; i <= 120; i++) {
+    const a = (i / 120) * TAU;
+    const warp = a < Math.PI ? 0.38 + 0.14 * Math.sin(a) : 0.34;
+    pts.push([0.36 * Math.cos(a), warp * Math.sin(a), 0.12 * Math.sin(a * 2), 0]);
+  }
+
+  // Accretion disk spiral bands
+  const spiralSteps = 280;
+  for (let i = 0; i <= spiralSteps; i++) {
+    const frac = i / spiralSteps;
+    const angle = frac * TAU * RINGS;
+    const radius = 0.38 + 0.56 * Math.pow(frac, 0.85);
+    const tilt = 0.22 * Math.sin(angle * SWIRL * 0.25);
+    pts.push([
+      radius * Math.cos(angle),
+      radius * 0.32 * Math.sin(angle) + tilt * 0.25,
+      radius * Math.sin(angle),
+      0,
+    ]);
+  }
+
+  const buf = resamplePath4D(pts, samples, false);
+  return normalizeBuffer4D(buf, 0.9);
+}
+
+/**
+ * Koch Snowflake / 3D Crystalline Fractal Curve
+ */
+export function generateFractalCurve(order = 3, samples = 2048) {
+  const depth = Math.max(1, Math.min(4, Math.round(order)));
+  let pts = [
+    [0, 0.85],
+    [0.736, -0.425],
+    [-0.736, -0.425],
+    [0, 0.85],
+  ];
+
+  for (let d = 0; d < depth; d++) {
+    const next = [];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [ax, ay] = pts[i];
+      const [bx, by] = pts[i + 1];
+      const dx = (bx - ax) / 3;
+      const dy = (by - ay) / 3;
+      const p1 = [ax + dx, ay + dy];
+      const p3 = [ax + 2 * dx, ay + 2 * dy];
+      // Equilateral outward peak rotated -60 deg
+      const cos60 = 0.5;
+      const sin60 = Math.sqrt(3) / 2;
+      const p2 = [
+        p1[0] + dx * cos60 - dy * sin60,
+        p1[1] + dx * sin60 + dy * cos60,
+      ];
+      next.push([ax, ay], p1, p2, p3);
+    }
+    next.push(pts[pts.length - 1]);
+    pts = next;
+  }
+
+  const pts4d = pts.map(([x, y], idx) => [
+    x,
+    y,
+    0.26 * Math.sin((idx / pts.length) * TAU * 3),
+    0,
+  ]);
+  const buf = resamplePath4D(pts4d, samples, false);
+  return normalizeBuffer4D(buf, 0.88);
+}

@@ -8,8 +8,10 @@ import {
   sampleWavetable4D,
 } from '../src/dsp/math3d.js';
 import {
+  generateBlackHole,
   generateDnaHelix,
   generateDrawnPath,
+  generateFractalCurve,
   generateRoseStar,
   generateSpirograph,
   generateTesseract4D,
@@ -17,6 +19,7 @@ import {
   generateTorusKnot,
   LorenzAttractor,
 } from '../src/dsp/generators.js';
+import { compileSvgToWavetable, parseSvgPathData } from '../src/dsp/svgParser.js';
 import {
   applyQuantize,
   applyWavefold,
@@ -25,6 +28,8 @@ import {
 } from '../src/dsp/effects.js';
 import { encodeStereoWav } from '../src/dsp/wavEncoder.js';
 import { SynthKernel } from '../src/dsp/synthKernel.js';
+import { degreeToFrequency, StepSequencer } from '../src/audio/sequencer.js';
+import { decodePatchFromHash, encodePatchToHash } from '../src/ui/patchShare.js';
 import { createServer } from '../server.js';
 
 function assertFiniteBuffer(buf, maxAbs = 1.5) {
@@ -67,6 +72,8 @@ test('all procedural vector generators produce valid normalized 4D wavetables', 
     generateSpirograph(5, 3, 4.2, 512),
     generateRoseStar(5, 2, 512),
     generateDnaHelix(2, 8, 512),
+    generateBlackHole(3, 5, 1024),
+    generateFractalCurve(3, 1024),
     generateTextVector('SYNTH-01!', 1024),
     generateDrawnPath([{ x: -0.5, y: -0.5 }, { x: 0.5, y: -0.5 }, { x: 0, y: 0.6 }], 256, true),
   ];
@@ -164,4 +171,63 @@ test('static server serves index.html, blocks traversal, and returns 404 for mis
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
+});
+
+test('SVG parser compiles paths, circles, and polygons into normalized wavetables', () => {
+  const pts = parseSvgPathData('M 0 0 L 10 0 C 10 10 0 10 0 0 Z');
+  assert.ok(pts.length >= 12);
+
+  const svg = `<svg viewBox="0 0 100 100">
+    <path d="M 10 10 H 90 V 90 H 10 Z" />
+    <circle cx="50" cy="50" r="20" />
+  </svg>`;
+  const buf = compileSvgToWavetable(svg, 512);
+  assertFiniteBuffer(buf, 1.0);
+  assert.equal(buf.length, 512 * 4);
+  assert.equal(compileSvgToWavetable('<svg></svg>', 512), null);
+});
+
+test('SynthKernel supports polyphonic chord harmonics safely', () => {
+  const kernel = new SynthKernel(48000);
+  const outL = new Float32Array(512);
+  const outR = new Float32Array(512);
+
+  for (const chord of ['fifth', 'minor', 'major', 'sus4']) {
+    kernel.setChordMode(chord);
+    kernel.renderBlock(outL, outR, 512);
+    assertFiniteBuffer(outL, 1.0);
+    assertFiniteBuffer(outR, 1.0);
+  }
+});
+
+test('StepSequencer calculates frequencies, intervals, and arp modes', () => {
+  assert.ok(Math.abs(degreeToFrequency(0, 'chromatic', 4) - 261.625565) < 0.01);
+  assert.ok(Math.abs(degreeToFrequency(0, 'chromatic', 3) - 130.81278) < 0.01);
+  const seq = new StepSequencer(() => {});
+  seq.setBpm(120);
+  assert.equal(seq.getStepIntervalMs(), 125);
+
+  seq.arpMode = 'pingpong';
+  const visited = [];
+  for (let i = 0; i < 20; i++) {
+    visited.push(seq._pickStepIndex());
+  }
+  assert.equal(visited[0], 0);
+  assert.equal(visited[15], 15);
+  assert.equal(visited[16], 14);
+});
+
+test('Patch serialization encodes and decodes URL hashes cleanly', () => {
+  const patch = {
+    generator: 'blackhole',
+    freq: 73.42,
+    chordMode: 'minor',
+    genParams: { swirl: 3, rings: 5, text: 'PHOSPHOR' },
+    dsp: { wavefold: 0.25, fmDepth: 0.4 },
+  };
+  const hash = encodePatchToHash(patch);
+  assert.ok(hash.startsWith('#patch='));
+  const decoded = decodePatchFromHash(hash);
+  assert.deepEqual(decoded, patch);
+  assert.equal(decodePatchFromHash('#invalid'), null);
 });

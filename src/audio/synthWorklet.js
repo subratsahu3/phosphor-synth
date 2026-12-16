@@ -4,6 +4,7 @@ class PhosphorWorkletProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
     this.kernel = new SynthKernel(sampleRate);
+    this.recording = false;
     this.port.onmessage = (event) => {
       const msg = event.data;
       if (!msg || typeof msg !== 'object') return;
@@ -14,6 +15,9 @@ class PhosphorWorkletProcessor extends AudioWorkletProcessor {
           break;
         case 'mode':
           this.kernel.mode = msg.mode;
+          break;
+        case 'chord':
+          this.kernel.setChordMode(msg.chordMode);
           break;
         case 'params':
           this.kernel.setParams(msg.params);
@@ -28,6 +32,9 @@ class PhosphorWorkletProcessor extends AudioWorkletProcessor {
         case 'resetAngles':
           this.kernel.resetAngles();
           break;
+        case 'rec':
+          this.recording = Boolean(msg.active);
+          break;
         default:
           break;
       }
@@ -40,6 +47,14 @@ class PhosphorWorkletProcessor extends AudioWorkletProcessor {
     const outL = output[0];
     const outR = output[1];
     this.kernel.renderBlock(outL, outR, outL.length);
+
+    if (this.recording) {
+      this.port.postMessage({
+        type: 'recChunk',
+        left: new Float32Array(outL),
+        right: new Float32Array(outR),
+      });
+    }
     return true;
   }
 }

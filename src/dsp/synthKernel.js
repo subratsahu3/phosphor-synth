@@ -4,15 +4,24 @@ import { applyQuantize, applyWavefold, softClip, StereoDelayLine } from './effec
 
 const TAU = Math.PI * 2;
 
+export const CHORD_INTERVALS = {
+  off: [0],
+  fifth: [0, 7],
+  minor: [0, 3, 7],
+  major: [0, 4, 7],
+  sus4: [0, 5, 7],
+};
+
 export class SynthKernel {
   constructor(sampleRate = 48000) {
     this.sampleRate = sampleRate;
     this.mode = 'wavetable';
+    this.chordMode = 'off';
     this.wavetable = generateTorusKnot(3, 5, 1024);
     this.lorenz = new LorenzAttractor();
     this.delay = new StereoDelayLine(Math.max(48000, Math.floor(sampleRate * 1.5)));
 
-    this.phase = 0;
+    this.phases = [0, 0, 0];
     this.fmPhase = 0;
     this.currentFreq = 110;
     this.targetFreq = 110;
@@ -41,10 +50,22 @@ export class SynthKernel {
     this._pt = new Float32Array(4);
   }
 
+  get phase() {
+    return this.phases[0];
+  }
+
+  set phase(v) {
+    this.phases[0] = v;
+  }
+
   setWavetable(buf) {
     if (buf && buf.length >= 4) {
       this.wavetable = buf;
     }
+  }
+
+  setChordMode(chordMode) {
+    this.chordMode = chordMode in CHORD_INTERVALS ? chordMode : 'off';
   }
 
   setParams(partial) {
@@ -72,56 +93,62 @@ export class SynthKernel {
       : Math.exp(-invSr / 0.12);
 
     const delaySamples = (p.delayMs * 0.001) * sr;
+    const intervals = CHORD_INTERVALS[this.chordMode] || CHORD_INTERVALS.off;
+    const voiceCount = this.mode === 'lorenz' ? 1 : intervals.length;
+    const voiceNorm = 1 / Math.sqrt(voiceCount);
 
     for (let i = 0; i < numSamples; i++) {
       this.currentFreq = this.targetFreq + (this.currentFreq - this.targetFreq) * glideCoeff;
       this.envLevel = activeTarget + (this.envLevel - activeTarget) * envCoeff;
 
-      // Advance 3D & 4D rotation angles smoothly
       this.angles.rx += p.spinX * invSr;
       this.angles.ry += p.spinY * invSr;
       this.angles.rz += p.spinZ * invSr;
       this.angles.xw += p.spinW * invSr;
       this.angles.yw += p.spinW * 0.71 * invSr;
 
-      // Oscillator & FM phase step
-      const phaseInc = this.currentFreq * invSr;
-      this.phase += phaseInc;
-      if (this.phase >= 1) this.phase -= Math.floor(this.phase);
-
-      this.fmPhase += phaseInc * p.fmRatio;
+      const basePhaseInc = this.currentFreq * invSr;
+      this.fmPhase += basePhaseInc * p.fmRatio;
       if (this.fmPhase >= 1) this.fmPhase -= Math.floor(this.fmPhase);
 
-      let rawX, rawY, rawZ, rawW;
+      const fmSin = p.fmDepth > 0.001 ? Math.sin(this.fmPhase * TAU) : 0;
+      const modOffset = p.fmDepth > 0.001 ? p.fmDepth * 0.12 * fmSin : 0;
+      const radialMod = p.fmDepth > 0.001 ? 1 + p.fmDepth * 0.28 * fmSin : 1;
+
+      let l = 0;
+      let r = 0;
+
       if (this.mode === 'lorenz') {
-        // Scale integration step by played pitch so Lorenz sings melodically
         const dt = Math.min(0.014, (this.currentFreq / 110) * 0.0028);
         const lpt = this.lorenz.step(dt);
-        rawX = lpt[0];
-        rawY = lpt[1];
-        rawZ = lpt[2];
-        rawW = lpt[3];
+        [l, r] = rotate4DAndProject(
+          lpt[0] * radialMod,
+          lpt[1] * radialMod,
+          lpt[2],
+          lpt[3],
+          this.angles
+        );
       } else {
-        const modOffset = p.fmDepth > 0.001
-          ? p.fmDepth * 0.12 * Math.sin(this.fmPhase * TAU)
-          : 0;
-        sampleWavetable4D(this.wavetable, this.phase + modOffset, this._pt);
-        rawX = this._pt[0];
-        rawY = this._pt[1];
-        rawZ = this._pt[2];
-        rawW = this._pt[3];
+        for (let v = 0; v < voiceCount; v++) {
+          const ratio = intervals[v] === 0 ? 1 : Math.pow(2, intervals[v] / 12);
+          this.phases[v] += basePhaseInc * ratio;
+          if (this.phases[v] >= 1) this.phases[v] -= Math.floor(this.phases[v]);
+
+          sampleWavetable4D(this.wavetable, this.phases[v] + modOffset, this._pt);
+          const [vx, vy] = rotate4DAndProject(
+            this._pt[0] * radialMod,
+            this._pt[1] * radialMod,
+            this._pt[2],
+            this._pt[3],
+            this.angles
+          );
+          l += vx;
+          r += vy;
+        }
+        l *= voiceNorm;
+        r *= voiceNorm;
       }
 
-      if (p.fmDepth > 0.001) {
-        const radialMod = 1 + p.fmDepth * 0.28 * Math.sin(this.fmPhase * TAU);
-        rawX *= radialMod;
-        rawY *= radialMod;
-      }
-
-      // 4D -> 3D -> 2D projection into Stereo L/R
-      let [l, r] = rotate4DAndProject(rawX, rawY, rawZ, rawW, this.angles);
-
-      // Apply geometry-warping DSP chain
       if (p.wavefold > 0.001) {
         [l, r] = applyWavefold(l, r, p.wavefold);
       }

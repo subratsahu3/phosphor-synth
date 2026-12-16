@@ -23,18 +23,37 @@ jobs:
       - name: Run verification suite
         run: npm run check
 
-      - name: Package web and local distribution archives
+      - name: Package Normal and Pro release editions
         run: |
-          mkdir -p release_dist
-          zip -r "release_dist/phosphor-synth-${{ github.ref_name }}.zip" \
-            index.html styles.css server.js package.json LICENSE README.md .nojekyll src tests
-          tar -czf "release_dist/phosphor-synth-${{ github.ref_name }}.tar.gz" \
-            index.html styles.css server.js package.json LICENSE README.md .nojekyll src tests
+          mkdir -p release_dist/normal release_dist/pro
+
+          cp -r index.html styles.css server.js package.json LICENSE README.md .nojekyll src tests release_dist/normal/
+          cp -r index.html styles.css server.js package.json LICENSE README.md .nojekyll src tests release_dist/pro/
+
+          # Configure default boot edition per package cleanly without breaking module imports
+          sed -i "s/return 'normal';/return 'pro';/" release_dist/pro/src/ui/editionConfig.js
+
+          (cd release_dist/normal && zip -r "../phosphor-synth-normal-${{ github.ref_name }}.zip" . && tar -czf "../phosphor-synth-normal-${{ github.ref_name }}.tar.gz" .)
+          (cd release_dist/pro && zip -r "../phosphor-synth-pro-${{ github.ref_name }}.zip" . && tar -czf "../phosphor-synth-pro-${{ github.ref_name }}.tar.gz" .)
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
+          body: |
+            ## Editions Included
+
+            ### Normal Edition (`phosphor-synth-normal-${{ github.ref_name }}.*`)
+            Core stereo XY vector synthesizer, WebGL2 phosphor display, dual time/FFT scope, 16-step sequencer, SVG import, WebMIDI, and WAV recording.
+
+            ### Pro Edition (`phosphor-synth-pro-${{ github.ref_name }}.*`)
+            Boots directly into the Pro Structural and Molecular Workbench alongside the audio engine:
+            - **Protein Engineering**: PDB parser, residue metrics, and in-silico point mutation.
+            - **Molecular Docking**: Interactive ligand pose optimization and affinity scoring (`kcal/mol`).
+            - **Cheminformatics**: SMILES descriptor calculation and Lipinski Rule-of-5 checks.
+            - **Cryo-EM Maps**: Resolution (`Å`), iso-threshold (`σ`), and macromolecular symmetry contours.
           files: |
-            release_dist/phosphor-synth-${{ github.ref_name }}.zip
-            release_dist/phosphor-synth-${{ github.ref_name }}.tar.gz
+            release_dist/phosphor-synth-normal-${{ github.ref_name }}.zip
+            release_dist/phosphor-synth-normal-${{ github.ref_name }}.tar.gz
+            release_dist/phosphor-synth-pro-${{ github.ref_name }}.zip
+            release_dist/phosphor-synth-pro-${{ github.ref_name }}.tar.gz

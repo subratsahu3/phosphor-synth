@@ -3,68 +3,93 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PHOSPHOR // XY Vector Audio Synthesizer</title>
+  <title>Phosphor — XY Vector Synthesizer &amp; Structural Workbench</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <div class="app-shell">
     <header class="topbar">
       <div class="brand">
-        <span class="led active" id="power-led"></span>
-        <div>
-          <h1>PHOSPHOR <span class="tag">XY-VECTOR SYNTH</span></h1>
-          <p class="subtitle">Stereo L=X / R=Y Audio Geometry Workstation</p>
+        <span class="status-dot" id="power-led" aria-hidden="true"></span>
+        <div class="brand-copy">
+          <h1>Phosphor</h1>
+          <p class="subtitle" id="edition-subtitle">Stereo XY vector synthesizer</p>
         </div>
+        <div class="edition-switch" role="tablist" aria-label="Edition">
+          <button class="edition-tab active" data-edition="normal" id="tab-normal" role="tab" aria-selected="true">Normal</button>
+          <button class="edition-tab" data-edition="pro" id="tab-pro" role="tab" aria-selected="false">Pro</button>
+        </div>
+        <span class="meta-badge" id="midi-status">MIDI idle</span>
       </div>
 
       <div class="preset-strip" id="preset-strip"></div>
 
       <div class="transport-actions">
-        <button id="btn-audio" class="btn btn-primary">IGNITE AUDIO</button>
-        <button id="btn-drone" class="btn btn-toggle active" title="Continuous tone">DRONE: ON</button>
-        <button id="btn-mute" class="btn" title="Mute speaker output">MUTE</button>
-        <button id="btn-export" class="btn btn-accent">EXPORT .WAV</button>
+        <button id="btn-audio" class="btn btn-primary">Start audio</button>
+        <button id="btn-drone" class="btn btn-toggle active" title="Continuous tone (V)">Drone</button>
+        <button id="btn-mute" class="btn" title="Mute output (M)">Mute</button>
+        <button id="btn-rec" class="btn btn-rec" title="Record live stereo WAV">Record</button>
+        <button id="btn-export" class="btn" title="Render 4s WAV file">Export WAV</button>
+        <button id="btn-share" class="btn" title="Copy shareable URL">Share</button>
+        <button id="btn-json-export" class="btn" title="Save patch JSON">Save</button>
+        <button id="btn-json-import" class="btn" title="Load patch JSON">Load</button>
+        <button id="btn-help" class="btn btn-icon" title="Keyboard shortcuts (?)">?</button>
+        <input id="file-json-input" type="file" accept=".json,application/json" class="hidden" />
+        <input id="file-svg-input" type="file" accept=".svg,image/svg+xml" class="hidden" />
+        <input id="file-pdb-input" type="file" accept=".pdb,.ent,text/plain" class="hidden" />
       </div>
     </header>
 
     <main class="workspace">
-      <!-- Left Panel: Geometry & Vector Generators -->
-      <section class="panel panel-left">
+      <!-- Left Sidebar: Geometry & Kinematics -->
+      <aside class="panel panel-left">
         <div class="panel-header">
-          <span>01 // GEOMETRY SOURCE</span>
-          <button id="btn-reset-rot" class="btn-mini">ZERO ROT</button>
+          <span>Geometry source</span>
+          <div class="header-tools">
+            <button id="btn-import-svg" class="btn-mini">Import SVG</button>
+            <button id="btn-reset-rot" class="btn-mini">Reset angle</button>
+          </div>
         </div>
 
         <div class="gen-grid" id="gen-grid">
-          <button class="gen-btn active" data-gen="tesseract">4D Tesseract</button>
-          <button class="gen-btn" data-gen="torus">Torus Knot</button>
-          <button class="gen-btn" data-gen="lorenz">Lorenz Chaos</button>
+          <button class="gen-btn active" data-gen="tesseract">Tesseract 4D</button>
+          <button class="gen-btn" data-gen="torus">Torus knot</button>
+          <button class="gen-btn" data-gen="lorenz">Lorenz chaos</button>
+          <button class="gen-btn" data-gen="blackhole">Black hole</button>
+          <button class="gen-btn" data-gen="fractal">Fractal curve</button>
           <button class="gen-btn" data-gen="spiro">Spirograph</button>
-          <button class="gen-btn" data-gen="rose">Harmonic Rose</button>
-          <button class="gen-btn" data-gen="dna">DNA Helix</button>
-          <button class="gen-btn" data-gen="text">Text Vector</button>
-          <button class="gen-btn" data-gen="draw">Freehand Draw</button>
+          <button class="gen-btn" data-gen="rose">Polar rose</button>
+          <button class="gen-btn" data-gen="dna">Double helix</button>
+          <button class="gen-btn" data-gen="text">Vector text</button>
+          <button class="gen-btn" data-gen="draw">Sketchpad</button>
         </div>
 
         <div id="gen-params" class="control-group"></div>
 
         <div id="text-panel" class="subpanel hidden">
-          <label for="vector-text">VECTOR TEXT (LIVE COMPILE)</label>
-          <input id="vector-text" type="text" maxlength="14" value="PHOSPHOR" placeholder="TYPE WORD..." />
+          <label for="vector-text">Text path</label>
+          <input id="vector-text" type="text" maxlength="14" value="PHOSPHOR" placeholder="Type text" />
         </div>
 
         <div id="draw-panel" class="subpanel hidden">
           <div class="draw-header">
-            <span>XY SKETCHPAD</span>
-            <button id="btn-clear-draw" class="btn-mini">CLEAR</button>
+            <span>XY sketchpad</span>
+            <button id="btn-clear-draw" class="btn-mini">Clear</button>
           </div>
-          <canvas id="draw-canvas" width="260" height="200"></canvas>
+          <canvas id="draw-canvas" width="260" height="160"></canvas>
         </div>
 
-        <div class="panel-header mt-sm">
-          <span>02 // 3D &amp; 4D KINEMATICS</span>
+        <div class="panel-header mt-group">
+          <span>Kinematics and harmony</span>
         </div>
         <div class="control-group">
+          <div class="chord-strip" id="chord-strip">
+            <button class="chord-btn active" data-chord="off">Mono</button>
+            <button class="chord-btn" data-chord="fifth">Fifth</button>
+            <button class="chord-btn" data-chord="minor">Minor</button>
+            <button class="chord-btn" data-chord="major">Major</button>
+            <button class="chord-btn" data-chord="sus4">Sus4</button>
+          </div>
           <div class="slider-row">
             <label>Spin X <span id="val-spinX">0.42</span></label>
             <input type="range" id="ctrl-spinX" min="-3" max="3" step="0.01" value="0.42" />
@@ -78,46 +103,209 @@
             <input type="range" id="ctrl-spinZ" min="-3" max="3" step="0.01" value="0.22" />
           </div>
           <div class="slider-row">
-            <label>4D Hyper-W <span id="val-spinW">0.68</span></label>
+            <label>Hyper-W <span id="val-spinW">0.68</span></label>
             <input type="range" id="ctrl-spinW" min="-3" max="3" step="0.01" value="0.68" />
           </div>
         </div>
-      </section>
+      </aside>
 
-      <!-- Center Panel: WebGL2 Phosphor CRT -->
+      <!-- Center Stage: CRT Display, Dual Scope, Sequencer, Keyboard -->
       <section class="crt-stage">
-        <div class="crt-bezel">
+        <div class="crt-bezel" id="crt-drop-zone" title="Drag on the scope to warp geometry, or drop SVG, PDB, or JSON files">
           <canvas id="crt-canvas"></canvas>
           <div class="crt-hud-top">
-            <span id="hud-mode">SRC: 4D TESSERACT</span>
+            <span id="hud-mode">Tesseract 4D</span>
             <span id="hud-pitch">98.0 Hz (G2)</span>
-            <span id="hud-status">PREVIEW BEAM</span>
+            <span id="hud-status">Preview</span>
+          </div>
+          <div class="crt-toolbar">
+            <button id="btn-xy-warp" class="btn-mini active">XY warp</button>
+            <button id="btn-dual-scope" class="btn-mini active">Dual scope</button>
           </div>
           <div class="crt-hud-bottom">
-            <span>CH1 (L) -> X-AXIS</span>
-            <span>CH2 (R) -> Y-AXIS</span>
-            <span id="hud-fps">60 FPS</span>
+            <span>L = X, R = Y</span>
+            <span id="hud-toast">Drop SVG, PDB, or JSON, or drag across the scope</span>
+            <span id="hud-fps">60 fps</span>
           </div>
+        </div>
+
+        <div class="mini-scope-dock" id="mini-scope-dock">
+          <canvas id="mini-scope-canvas"></canvas>
+        </div>
+
+        <!-- Pro Workbench Section (Hidden in Normal Mode) -->
+        <section class="pro-workbench hidden" id="pro-workbench" aria-label="Pro Structural Workbench">
+          <div class="pro-header">
+            <div class="pro-title-group">
+              <span class="pro-title">Structural and molecular workbench</span>
+              <span class="pro-caption" id="pro-suite-hint">Protein engineering, docking, descriptors, and Cryo-EM</span>
+            </div>
+            <div class="pro-tabs" role="tablist">
+              <button class="pro-tab active" data-pro-tab="protein">Protein</button>
+              <button class="pro-tab" data-pro-tab="docking">Docking</button>
+              <button class="pro-tab" data-pro-tab="cheminf">Cheminformatics</button>
+              <button class="pro-tab" data-pro-tab="cryoem">Cryo-EM</button>
+            </div>
+          </div>
+
+          <!-- Tab 1: Protein Engineering & Biotherapeutics -->
+          <div class="pro-body" id="pro-pane-protein">
+            <div class="pro-row">
+              <div class="pro-actions">
+                <button class="btn-mini pro-complex-btn active" data-complex="helix">Alpha helix</button>
+                <button class="btn-mini pro-complex-btn" data-complex="antibody">Antibody CDR</button>
+                <button class="btn-mini pro-complex-btn" data-complex="kinase">Kinase pocket</button>
+                <button class="btn-mini" id="btn-import-pdb">Load PDB</button>
+              </div>
+              <div class="pro-stats" id="pdb-stats">
+                <span>Atoms <strong>32</strong></span>
+                <span>Chains <strong>1</strong></span>
+                <span>Mass <strong>3.58 kDa</strong></span>
+                <span>Hydropathy <strong>-0.42</strong></span>
+              </div>
+            </div>
+            <div class="pro-row">
+              <label class="inline-ctrl">Residue
+                <select id="pdb-res-select" class="mini-select"></select>
+              </label>
+              <label class="inline-ctrl">Mutate to
+                <select id="pdb-aa-select" class="mini-select">
+                  <option value="ALA">ALA</option>
+                  <option value="ARG">ARG</option>
+                  <option value="ASP">ASP</option>
+                  <option value="CYS">CYS</option>
+                  <option value="GLU">GLU</option>
+                  <option value="GLY">GLY</option>
+                  <option value="HIS">HIS</option>
+                  <option value="LEU">LEU</option>
+                  <option value="LYS">LYS</option>
+                  <option value="PHE">PHE</option>
+                  <option value="SER">SER</option>
+                  <option value="TRP" selected>TRP</option>
+                  <option value="TYR">TYR</option>
+                </select>
+              </label>
+              <button id="btn-mutate-pdb" class="btn-mini">Apply mutation</button>
+            </div>
+          </div>
+
+          <!-- Tab 2: Molecular Docking -->
+          <div class="pro-body hidden" id="pro-pane-docking">
+            <div class="pro-row">
+              <div class="pro-sliders-inline">
+                <label class="inline-ctrl">Offset X <span id="val-dockX">0.00</span>
+                  <input type="range" id="ctrl-dockX" min="-0.5" max="0.5" step="0.01" value="0" />
+                </label>
+                <label class="inline-ctrl">Offset Y <span id="val-dockY">0.00</span>
+                  <input type="range" id="ctrl-dockY" min="-0.5" max="0.5" step="0.01" value="0" />
+                </label>
+                <label class="inline-ctrl">Rotate <span id="val-dockRot">0.00</span>
+                  <input type="range" id="ctrl-dockRot" min="0" max="6.28" step="0.05" value="0" />
+                </label>
+              </div>
+              <button id="btn-autodock" class="btn-mini">Auto-dock pose</button>
+            </div>
+            <div class="pro-stats" id="dock-stats">
+              <span>Affinity <strong>-4.12 kcal/mol</strong></span>
+              <span>H-bonds <strong>2</strong></span>
+              <span>Clashes <strong>0</strong></span>
+            </div>
+          </div>
+
+          <!-- Tab 3: Cheminformatics & Lipinski Ro5 -->
+          <div class="pro-body hidden" id="pro-pane-cheminf">
+            <div class="pro-row">
+              <div class="pro-actions">
+                <button class="btn-mini chem-sample-btn active" data-mol="aspirin">Aspirin</button>
+                <button class="btn-mini chem-sample-btn" data-mol="caffeine">Caffeine</button>
+                <button class="btn-mini chem-sample-btn" data-mol="ibuprofen">Ibuprofen</button>
+                <button class="btn-mini chem-sample-btn" data-mol="imatinib_core">Imatinib</button>
+              </div>
+              <div class="smiles-input-wrap">
+                <input type="text" id="chem-smiles" class="mini-input" value="CC(=O)Oc1ccccc1C(=O)O" placeholder="Enter SMILES" />
+                <button id="btn-apply-smiles" class="btn-mini">Compile</button>
+              </div>
+            </div>
+            <div class="pro-stats" id="chem-stats">
+              <span>Formula <strong>C9H8O4</strong></span>
+              <span>MW <strong>180.16</strong></span>
+              <span>cLogP <strong>1.18</strong></span>
+              <span>TPSA <strong>63.6 Å²</strong></span>
+              <span>Ro5 <strong>Pass</strong></span>
+            </div>
+          </div>
+
+          <!-- Tab 4: Cryo-EM Density & Symmetry -->
+          <div class="pro-body hidden" id="pro-pane-cryoem">
+            <div class="pro-row">
+              <div class="pro-sliders-inline">
+                <label class="inline-ctrl">Resolution (Å) <span id="val-cryoRes">2.8</span>
+                  <input type="range" id="ctrl-cryoRes" min="1.4" max="8.0" step="0.1" value="2.8" />
+                </label>
+                <label class="inline-ctrl">Iso-level (σ) <span id="val-cryoIso">1.6</span>
+                  <input type="range" id="ctrl-cryoIso" min="0.5" max="3.5" step="0.1" value="1.6" />
+                </label>
+              </div>
+              <label class="inline-ctrl">Symmetry
+                <select id="ctrl-cryoSym" class="mini-select">
+                  <option value="C1">C1</option>
+                  <option value="C6" selected>C6</option>
+                  <option value="D7">D7</option>
+                  <option value="Icosahedral">Icosahedral</option>
+                </select>
+              </label>
+            </div>
+          </div>
+        </section>
+
+        <!-- 16-Step Sequencer & Arpeggiator -->
+        <div class="seq-dock">
+          <div class="seq-controls">
+            <div class="seq-left">
+              <button id="btn-seq-play" class="btn-mini">Play seq</button>
+              <button id="btn-seq-rand" class="btn-mini" title="Randomize pattern (R)">Randomize</button>
+              <label class="inline-ctrl">Tempo <span id="val-bpm">124</span>
+                <input type="range" id="ctrl-bpm" min="60" max="220" step="1" value="124" />
+              </label>
+            </div>
+            <div class="seq-right">
+              <select id="seq-scale" class="mini-select" title="Scale">
+                <option value="minorPent">Minor pentatonic</option>
+                <option value="dorian">Dorian</option>
+                <option value="harmonicMinor">Harmonic minor</option>
+                <option value="phrygian">Phrygian</option>
+                <option value="chromatic">Chromatic</option>
+              </select>
+              <select id="seq-arp" class="mini-select" title="Arp direction">
+                <option value="seq">Sequence</option>
+                <option value="up">Arp up</option>
+                <option value="down">Arp down</option>
+                <option value="pingpong">Ping-pong</option>
+                <option value="random">Random</option>
+              </select>
+            </div>
+          </div>
+          <div class="seq-steps" id="seq-steps" title="Click to toggle step; Shift+Click or scroll to set degree"></div>
         </div>
 
         <!-- Playable Keyboard -->
         <div class="keyboard-dock">
           <div class="kb-meta">
-            <span>KEYBOARD (KEYS A-K / W E T Y U)</span>
+            <span>Keyboard (A–K and W E T Y U)</span>
             <div class="octave-controls">
-              <button id="oct-down" class="btn-mini">OCT -</button>
-              <span id="oct-label">OCT 2</span>
-              <button id="oct-up" class="btn-mini">OCT +</button>
+              <button id="oct-down" class="btn-mini">Oct -</button>
+              <span id="oct-label">Oct 2</span>
+              <button id="oct-up" class="btn-mini">Oct +</button>
             </div>
           </div>
           <div class="piano" id="piano"></div>
         </div>
       </section>
 
-      <!-- Right Panel: Geometry-Warping DSP & CRT Optics -->
-      <section class="panel panel-right">
+      <!-- Right Sidebar: Signal Effects & Display Optics -->
+      <aside class="panel panel-right">
         <div class="panel-header">
-          <span>03 // GEOMETRY-WARPING DSP</span>
+          <span>Signal effects</span>
         </div>
         <div class="control-group">
           <div class="slider-row">
@@ -125,27 +313,27 @@
             <input type="range" id="ctrl-wavefold" min="0" max="1" step="0.01" value="0.05" />
           </div>
           <div class="slider-row">
-            <label>FM Depth <span id="val-fmDepth">0.00</span></label>
+            <label>FM depth <span id="val-fmDepth">0.00</span></label>
             <input type="range" id="ctrl-fmDepth" min="0" max="1" step="0.01" value="0" />
           </div>
           <div class="slider-row">
-            <label>FM Ratio <span id="val-fmRatio">2.0</span></label>
+            <label>FM ratio <span id="val-fmRatio">2.00</span></label>
             <input type="range" id="ctrl-fmRatio" min="0.5" max="8" step="0.25" value="2" />
           </div>
           <div class="slider-row">
-            <label>Bit Quantizer <span id="val-quantize">0.00</span></label>
+            <label>Bit quantizer <span id="val-quantize">0.00</span></label>
             <input type="range" id="ctrl-quantize" min="0" max="1" step="0.01" value="0" />
           </div>
           <div class="slider-row">
-            <label>Echo Time (ms) <span id="val-delayMs">120</span></label>
+            <label>Echo time (ms) <span id="val-delayMs">120</span></label>
             <input type="range" id="ctrl-delayMs" min="15" max="500" step="1" value="120" />
           </div>
           <div class="slider-row">
-            <label>Echo Feedback <span id="val-delayFeedback">0.35</span></label>
+            <label>Echo feedback <span id="val-delayFeedback">0.35</span></label>
             <input type="range" id="ctrl-delayFeedback" min="0" max="0.85" step="0.01" value="0.35" />
           </div>
           <div class="slider-row">
-            <label>Echo Mix <span id="val-delayMix">0.16</span></label>
+            <label>Echo mix <span id="val-delayMix">0.16</span></label>
             <input type="range" id="ctrl-delayMix" min="0" max="0.8" step="0.01" value="0.16" />
           </div>
           <div class="slider-row">
@@ -153,32 +341,32 @@
             <input type="range" id="ctrl-glide" min="0.01" max="0.8" step="0.01" value="0.08" />
           </div>
           <div class="slider-row">
-            <label>Output Gain <span id="val-gain">0.55</span></label>
+            <label>Output level <span id="val-gain">0.55</span></label>
             <input type="range" id="ctrl-gain" min="0.1" max="0.95" step="0.01" value="0.55" />
           </div>
         </div>
 
-        <div class="panel-header mt-sm">
-          <span>04 // PHOSPHOR CRT OPTICS</span>
+        <div class="panel-header mt-group">
+          <span>Display optics</span>
         </div>
         <div class="control-group">
           <div class="theme-pills" id="theme-pills">
             <button class="theme-pill active" data-theme="p11">P11 Cyan</button>
             <button class="theme-pill" data-theme="p31">P31 Green</button>
             <button class="theme-pill" data-theme="amber">Amber</button>
-            <button class="theme-pill" data-theme="uv">UV</button>
-            <button class="theme-pill" data-theme="crimson">Laser</button>
+            <button class="theme-pill" data-theme="uv">Violet</button>
+            <button class="theme-pill" data-theme="crimson">Red</button>
           </div>
           <div class="slider-row">
             <label>Persistence <span id="val-persistence">0.84</span></label>
             <input type="range" id="crt-persistence" min="0.2" max="0.96" step="0.01" value="0.84" />
           </div>
           <div class="slider-row">
-            <label>Beam Bloom <span id="val-bloom">0.90</span></label>
+            <label>Bloom <span id="val-bloom">0.90</span></label>
             <input type="range" id="crt-bloom" min="0" max="1.8" step="0.02" value="0.9" />
           </div>
           <div class="slider-row">
-            <label>Beam Width <span id="val-thickness">0.011</span></label>
+            <label>Beam width <span id="val-thickness">0.011</span></label>
             <input type="range" id="crt-thickness" min="0.004" max="0.03" step="0.001" value="0.011" />
           </div>
           <div class="slider-row">
@@ -186,8 +374,31 @@
             <input type="range" id="crt-graticule" min="0" max="1" step="0.05" value="1" />
           </div>
         </div>
-      </section>
+      </aside>
     </main>
+  </div>
+
+  <!-- Keyboard Shortcuts Modal -->
+  <div id="help-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <span>Keyboard shortcuts and workflow</span>
+        <button id="btn-close-help" class="btn-mini">Esc</button>
+      </div>
+      <div class="shortcut-grid">
+        <div><kbd>A</kbd>–<kbd>K</kbd> <kbd>W</kbd><kbd>E</kbd><kbd>T</kbd><kbd>Y</kbd><kbd>U</kbd></div><div>Play notes</div>
+        <div><kbd>Z</kbd> <kbd>X</kbd></div><div>Octave down or up</div>
+        <div><kbd>Space</kbd></div><div>Start or stop sequencer</div>
+        <div><kbd>R</kbd></div><div>Randomize sequence</div>
+        <div><kbd>V</kbd></div><div>Toggle continuous drone</div>
+        <div><kbd>M</kbd></div><div>Mute or unmute output</div>
+        <div><kbd>?</kbd></div><div>Toggle this dialog</div>
+        <div>Drag on scope</div><div>Modulate wavefold and FM depth</div>
+        <div>Drop SVG, PDB, or JSON</div><div>Load vector path, protein structure, or saved patch</div>
+        <div>Step scroll or Shift+Click</div><div>Adjust step scale degree</div>
+        <div>WebMIDI</div><div>Notes, CC1 (FM depth), CC74 (wavefold)</div>
+      </div>
+    </div>
   </div>
 
   <script type="module" src="src/main.js"></script>
