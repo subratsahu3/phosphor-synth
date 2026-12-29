@@ -6,3 +6,8 @@ Thumbs.db
 .env
 .env.*
 dist/
+
+# Security & cache hygiene
+__pycache__/
+*.py[cod]
+security-artifacts/
